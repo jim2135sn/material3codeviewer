@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Material 3 Dark Code Viewer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500&family=Roboto+Mono&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    <style>
+        :root {
+            --md-sys-color-primary: #a1c9ff;
+            --md-sys-color-on-primary: #003258;
+            --md-sys-color-surface: #1a1c1e;
+            --md-sys-color-on-surface: #e2e2e6;
+            --md-sys-color-surface-container: #2f3033;
+            --md-sys-color-surface-container-high: #3a3b3e;
+            --md-sys-color-outline-variant: #44474e;
+            --md-sys-color-secondary-container: #3e4759;
+            --md-sys-color-on-secondary-container: #d6e3ff;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--md-sys-color-surface);
+            font-family: 'Google Sans', sans-serif;
+            color: var(--md-sys-color-on-surface);
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #explorer {
+            width: 280px;
+            background-color: var(--md-sys-color-surface-container);
+            border-right: 1px solid var(--md-sys-color-outline-variant);
+            display: none;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .explorer-header {
+            padding: 24px 16px 8px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .explorer-header h2 {
+            font-size: 14px;
+            font-weight: 500;
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.7;
+        }
+
+        .tree {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+
+        .tree-item {
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: background-color 0.2s;
+            margin-bottom: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .tree-item:hover {
+            background-color: var(--md-sys-color-outline-variant);
+        }
+
+        .tree-item.active {
+            background-color: var(--md-sys-color-secondary-container);
+            color: var(--md-sys-color-on-secondary-container);
+        }
+
+        .folder-content {
+            padding-left: 20px;
+            border-left: 1px solid var(--md-sys-color-outline-variant);
+            margin-left: 22px;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .header {
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: var(--md-sys-color-surface);
+            z-index: 10;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 400;
+            margin: 0;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn {
+            border: none;
+            padding: 10px 16px;
+            border-radius: 100px;
+            font-family: inherit;
+            font-weight: 500;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: opacity 0.2s;
+        }
+
+        .btn-primary {
+            background-color: var(--md-sys-color-primary);
+            color: var(--md-sys-color-on-primary);
+        }
+
+        .btn-tonal {
+            background-color: var(--md-sys-color-surface-container-high);
+            color: var(--md-sys-color-on-surface);
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        .icon {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        .editor-container {
+            flex: 1;
+            margin: 0 24px 24px 24px;
+            background-color: #0f1113;
+            border-radius: 16px;
+            border: 1px solid var(--md-sys-color-outline-variant);
+            overflow: hidden;
+            position: relative;
+        }
+
+        pre[class*="language-"] {
+            margin: 0 !important;
+            padding: 24px !important;
+            height: 100%;
+            box-sizing: border-box;
+            overflow: auto;
+            font-family: 'Roboto Mono', monospace !important;
+            font-size: 14px;
+            line-height: 1.6;
+            background: transparent !important;
+        }
+
+        #toast {
+            position: fixed;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: var(--md-sys-color-on-surface);
+            color: var(--md-sys-color-surface);
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.3s;
+            pointer-events: none;
+            z-index: 2000;
+        }
+
+        .toast-visible {
+            opacity: 1 !important;
+            transform: translate(-50%, -8px) !important;
+        }
+
+        pre::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        pre::-webkit-scrollbar-thumb {
+            background: var(--md-sys-color-outline-variant);
+            border-radius: 10px;
+            border: 2px solid #0f1113;
+        }
+    </style>
+</head>
+<body>
+
+    <aside id="explorer">
+        <div class="explorer-header">
+            <h2>Explorer</h2>
+        </div>
+        <div id="tree" class="tree"></div>
+    </aside>
+
+    <main class="main-content">
+        <header class="header">
+            <h1 id="fileNameDisplay">Code Viewer</h1>
+            <div class="actions">
+                <button class="btn btn-tonal" id="downloadBtn">
+                    <svg class="icon" viewBox="0 -960 960 960"><path d="M480-320 280-520l56-58 104 104v-326h80v326l104-104 56 58-200 200ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/></svg>
+                    Download All
+                </button>
+                <button class="btn btn-primary" id="copyBtn">
+                    <svg class="icon" viewBox="0 -960 960 960"><path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/></svg>
+                    Copy
+                </button>
+            </div>
+        </header>
+
+        <section class="editor-container">
+            <pre><code id="codeBlock" class="language-javascript">Select a file to view its content.</code></pre>
+        </section>
+    </main>
+
+    <div id="toast">Copied to clipboard</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <script>
+        const MY_PROJECT_FILES = [ 
+            {
+                name: "Main Page", // The name of the file, shown at the top when that file is opened, doesnt affect downloading the file, and doesnt need a file extention.
+                path: "index.html", // /the/path/to/your/file.txt this does affect downloading your code, and is shown in the visualiser
+                url: "https://example.com" // the url to the page containing the code, doesnt need to be rawtext, must have no cross-orgin protection or be in the same domain.
+            },
+            {
+                name: "Style Sheet", // other example...
+                path: "css/styles.css",
+                url: "https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css"
+            }
+        ];
+
+        const state = {
+            currentFile: null,
+            cachedContent: {}
+        };
+
+        const treeEl = document.getElementById('tree');
+        const codeBlock = document.getElementById('codeBlock');
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const explorer = document.getElementById('explorer');
+        const toast = document.getElementById('toast');
+
+        function buildTree(files) {
+            const root = { _isFolder: true, children: {} };
+            files.forEach(file => {
+                const parts = file.path.split('/');
+                let current = root;
+                parts.forEach((part, i) => {
+                    if (i === parts.length - 1) {
+                        current.children[part] = { ...file, _isFolder: false };
+                    } else {
+                        if (!current.children[part]) {
+                            current.children[part] = { _isFolder: true, children: {} };
+                        }
+                        current = current.children[part];
+                    }
+                });
+            });
+            return root;
+        }
+
+        function renderTree(node, container) {
+            const keys = Object.keys(node.children).sort((a, b) => {
+                const aIsDir = node.children[a]._isFolder;
+                const bIsDir = node.children[b]._isFolder;
+                if (aIsDir && !bIsDir) return -1;
+                if (!aIsDir && bIsDir) return 1;
+                return a.localeCompare(b);
+            });
+
+            keys.forEach(key => {
+                const item = node.children[key];
+                const el = document.createElement('div');
+                el.className = 'tree-item';
+                
+                const icon = item._isFolder ? 
+                    '<svg class="icon" viewBox="0 -960 960 960"><path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Z"/></svg>' :
+                    '<svg class="icon" viewBox="0 -960 960 960"><path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33-23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520ZM240-800v200-200 640-640Z"/></svg>';
+                
+                el.innerHTML = `${icon} <span>${key}</span>`;
+                container.appendChild(el);
+
+                if (item._isFolder) {
+                    const subContainer = document.createElement('div');
+                    subContainer.className = 'folder-content';
+                    container.appendChild(subContainer);
+                    renderTree(item, subContainer);
+                } else {
+                    el.onclick = () => selectFile(item, el);
+                }
+            });
+        }
+
+        async function selectFile(file, element) {
+            document.querySelectorAll('.tree-item').forEach(i => i.classList.remove('active'));
+            if (element) element.classList.add('active');
+            
+            state.currentFile = file;
+            fileNameDisplay.textContent = file.name;
+            codeBlock.textContent = 'Loading...';
+            
+            try {
+                if (!state.cachedContent[file.url]) {
+                    const res = await fetch(file.url);
+                    state.cachedContent[file.url] = await res.text();
+                }
+                
+                const ext = file.path.split('.').pop();
+                codeBlock.className = `language-${getLanguageClass(ext)}`;
+                codeBlock.textContent = state.cachedContent[file.url];
+                Prism.highlightElement(codeBlock);
+            } catch (e) {
+                codeBlock.textContent = 'Error: ' + e.message;
+            }
+        }
+
+        function getLanguageClass(ext) {
+            const map = {
+                'html': 'html',
+                'js': 'javascript',
+                'css': 'css',
+                'json': 'json',
+                'md': 'markdown'
+            };
+            return map[ext] || 'javascript';
+        }
+
+        async function downloadAll() {
+            const zip = new JSZip();
+            showToast('Preparing download...');
+            
+            for (const file of MY_PROJECT_FILES) {
+                try {
+                    if (!state.cachedContent[file.url]) {
+                        const res = await fetch(file.url);
+                        state.cachedContent[file.url] = await res.text();
+                    }
+                    zip.file(file.path, state.cachedContent[file.url]);
+                } catch (e) {
+                    console.error('Failed to download ' + file.path);
+                }
+            }
+            
+            const content = await zip.generateAsync({ type: 'blob' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(content);
+            link.download = 'project-source.zip';
+            link.click();
+            showToast('Download started');
+        }
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.add('toast-visible');
+            setTimeout(() => toast.classList.remove('toast-visible'), 2500);
+        }
+
+        document.getElementById('copyBtn').onclick = () => {
+            const el = document.createElement('textarea');
+            el.value = codeBlock.textContent;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            showToast('Copied to clipboard');
+        };
+
+        document.getElementById('downloadBtn').onclick = downloadAll;
+
+        window.onload = () => {
+            if (MY_PROJECT_FILES.length > 1) {
+                explorer.style.display = 'flex';
+                const rootNode = buildTree(MY_PROJECT_FILES);
+                renderTree(rootNode, treeEl);
+                selectFile(MY_PROJECT_FILES[0], null);
+            } else if (MY_PROJECT_FILES.length === 1) {
+                selectFile(MY_PROJECT_FILES[0], null);
+            }
+        };
+    </script>
+</body>
+</html>
